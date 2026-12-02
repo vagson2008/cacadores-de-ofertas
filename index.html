@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#092b59">
+<title>Caçadores de Ofertas</title>
+<style>
+:root{--blue:#092b59;--blue2:#124b91;--yellow:#ffd21f;--bg:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#14243a}
+header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:white;padding:28px 18px 34px;text-align:center}
+.logo{font-size:25px;font-weight:900;letter-spacing:.4px}.logo span{color:var(--yellow)}
+header p{margin:9px 0 0;color:#dbe8fa;font-size:14px}
+main{max-width:620px;margin:-17px auto 35px;padding:0 15px}
+.panel{background:white;border-radius:18px;padding:20px;box-shadow:0 8px 28px #102b5014}
+label{display:block;font-weight:700;margin-bottom:9px}
+input{width:100%;padding:15px;border:1px solid #cbd5e1;border-radius:11px;font-size:15px;outline:none}
+input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #124b911a}
+button{border:0;border-radius:11px;padding:15px 18px;font-size:15px;font-weight:800;cursor:pointer}
+.primary{width:100%;margin-top:12px;background:var(--yellow);color:#172b48}
+.muted{font-size:12px;color:#64748b;line-height:1.5;margin:12px 2px 0}
+#status{font-size:13px;margin-top:12px;color:#345;min-height:18px}
+.result{display:none;margin-top:18px;border-top:1px solid #e6ebf2;padding-top:18px}
+.product{display:flex;gap:14px;align-items:center}
+.product img{width:100px;height:100px;object-fit:contain;border:1px solid #edf0f4;border-radius:12px;background:white}
+h2{font-size:17px;line-height:1.3;margin:0 0 8px}
+.price{font-size:24px;font-weight:900;color:var(--blue);margin:8px 0}
+.old{text-decoration:line-through;color:#8994a4;font-size:13px}
+textarea{width:100%;min-height:180px;margin-top:16px;padding:13px;border:1px solid #cbd5e1;border-radius:11px;font:14px/1.5 Arial;resize:vertical}
+.copy{width:100%;margin-top:9px;background:var(--blue);color:white}
+footer{text-align:center;color:#718096;font-size:11px;padding:0 20px 24px}
+</style></head>
+<body>
+<header><div class="logo">CAÇADORES <span>DE OFERTAS</span></div><p>Seu achado do Mercado Livre, pronto para compartilhar.</p></header>
+<main><section class="panel">
+<label for="url">Cole o link de afiliado do Mercado Livre</label>
+<input id="url" type="url" placeholder="https://meli.la/..." autocomplete="url">
+<button class="primary" id="generate">GERAR OFERTA</button>
+<div id="status" role="status"></div>
+<div class="result" id="result">
+<div class="product"><img id="photo" alt="Foto do produto"><div><h2 id="title"></h2><div class="old" id="old"></div><div class="price" id="price"></div></div></div>
+<textarea id="message" aria-label="Texto da oferta"></textarea>
+<button class="copy" id="copy">COPIAR OFERTA</button>
+</div>
+<p class="muted">O site consulta os dados disponíveis no anúncio. Preço anterior e desconto só aparecem quando o Mercado Livre fornece essa informação. Confira o link e o preço antes de compartilhar.</p>
+</section></main>
+<footer>Caçadores de Ofertas • Mercado Livre</footer>
+<script>
+const $=id=>document.getElementById(id);
+let lastLink="";
+function money(v){return v==null?"":Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
+$("generate").onclick=async()=>{
+ const url=$("url").value.trim();
+ $("result").style.display="none";
+ if(!url){$("status").textContent="Cole seu link primeiro.";return;}
+ try{
+  new URL(url);
+  $("generate").disabled=true;$("status").textContent="Buscando informações do produto...";
+  const r=await fetch("/api/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Não consegui consultar esse link.");
+  $("title").textContent=data.title;
+  $("photo").src=data.image||"";$("photo").style.display=data.image?"block":"none";
+  $("price").textContent=data.price!=null?money(data.price):"Preço não encontrado";
+  $("old").textContent=data.originalPrice&&data.originalPrice>data.price?"De "+money(data.originalPrice):"";
+  const discount=data.originalPrice&&data.price&&data.originalPrice>data.price?Math.round((1-data.price/data.originalPrice)*100):0;
+  lastLink=data.affiliateLink;
+  $("message").value=`🔥 OFERTA ENCONTRADA!\\n\\n${data.title}\\n${data.originalPrice&&data.originalPrice>data.price?"De: "+money(data.originalPrice)+"\\n":""}Por: ${money(data.price)}${discount?"\\n💥 "+discount+"% OFF":""}\\n\\n🛒 Compre pelo link:\\n${lastLink}\\n\\n⚡ Aproveite enquanto estiver disponível!`;
+  $("result").style.display="block";$("status").textContent="Oferta montada! Confira os dados antes de publicar.";
+ }catch(e){$("status").textContent=e.message||"Erro ao consultar o link."}
+ finally{$("generate").disabled=false;}
+};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("message").value);$("status").textContent="Oferta copiada!";}catch(e){$("message").select();document.execCommand("copy");$("status").textContent="Oferta copiada!";}};
+</script></body></html>
